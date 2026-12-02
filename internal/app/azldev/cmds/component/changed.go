@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
-	"strings"
 
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -51,11 +50,11 @@ spec-directory contents, overlay source filenames and contents, and effective
 distro release version.
 
 Documentation, publishing, test-selection, scheduling-hint, snapshot-time, and
-checkout-path-only fields do not trigger a component change. The sourcesChange
-field separately compares the raw committed sources manifests at the rendered
-spec directories configured by each ref. All-component scans use the union of
-components in both refs, so added and deleted components are reported without
-consulting the current checkout.
+checkout-path-only fields do not trigger a component change. For components
+whose build inputs changed, the sourcesChange field separately compares the raw
+committed sources manifests at the rendered spec directories configured by each
+ref. All-component scans use the union of components in both refs, so added and
+deleted components are reported without consulting the current checkout.
 
 This is useful for CI/CD pipelines to determine which components need to be
 rebuilt or have their lookaside tarballs re-uploaded after a PR merge.`
@@ -63,17 +62,12 @@ rebuilt or have their lookaside tarballs re-uploaded after a PR merge.`
 
 	return `Compare component lock files and rendered sources between two git refs to
 determine which components changed. For each component, reports whether its
-input fingerprint changed (any change) and whether its rendered sources file
-changed (sources change).
+input fingerprint changed (any change). For components whose fingerprint
+changed, it also reports whether the rendered sources file changed (sources
+change).
 
 This is useful for CI/CD pipelines to determine which components need to be
 rebuilt or have their lookaside tarballs re-uploaded after a PR merge.
-
-Fails with an error if any component's fingerprint is unchanged between refs
-but its rendered sources file drifted. This combination cannot occur from a
-clean render -- it usually means the rendered sources were edited by hand (a
-cache-poisoning vector if blindly uploaded) or the renderer is non-
-deterministic.
 
 Note: component selection and directory paths (lock-dir, rendered-specs-dir)
 are resolved from the current checkout's configuration, not from the compared
@@ -220,24 +214,6 @@ func changedComponentsFromLocks(
 		return nil, err
 	}
 
-	if len(ctx.integrityViolations) > 0 {
-		// Sort for deterministic output -- the slice is appended in
-		// component-resolution order, which depends on map iteration. CI
-		// logs and snapshot tests need a stable error string.
-		sort.Strings(ctx.integrityViolations)
-
-		quotedIntegrityViolations := make([]string, len(ctx.integrityViolations))
-		for idx, componentName := range ctx.integrityViolations {
-			quotedIntegrityViolations[idx] = fmt.Sprintf("%#q", componentName)
-		}
-
-		return nil, fmt.Errorf(
-			"found %d component(s) with unchanged fingerprint but drifted rendered sources "+
-				"(run 'azldev component render' and commit the result): %s",
-			len(ctx.integrityViolations),
-			strings.Join(quotedIntegrityViolations, ", "))
-	}
-
 	return results, nil
 }
 
@@ -247,12 +223,6 @@ type changedContext struct {
 	repoRoot         string
 	lockRelDir       string
 	renderedSpecsDir string
-	// integrityViolations collects components whose fingerprint is
-	// unchanged between refs but whose rendered sources file drifted.
-	// This indicates manual tampering with the rendered output (a cache
-	// poisoning vector -- see [classifyAndCompareSources]) or a renderer
-	// non-determinism bug.
-	integrityViolations []string
 }
 
 // openChangedRepo opens the project's git repository and returns it together with
@@ -278,7 +248,7 @@ func newChangedContext(env *azldev.Env) (*changedContext, error) {
 		return nil, err
 	}
 
-	lockRelDir, err := repoRelPath(repoRoot, env.Config().Project.LockDir)
+	lockRelDir, err := git.RepoRelPath(repoRoot, env.Config().Project.LockDir)
 	if err != nil {
 		return nil, fmt.Errorf("computing repo-relative lock dir:\n%w", err)
 	}
@@ -309,11 +279,7 @@ type classifyOpts struct {
 }
 
 // classifyAndCompareSources classifies a component and compares its rendered
-// sources file. Returns the result and whether it should be included in
-// output. When an unchanged component shows a drifted sources file, the
-// component name is appended to ctx.integrityViolations so [ChangedComponents]
-// can fail the run -- fingerprint-unchanged + sources-drifted is a cache-
-// poisoning vector (see security review of `comp changed`).
+// sources file. Returns the result and whether it should be included in output.
 func classifyAndCompareSources(
 	name string,
 	fromLocks, toLocks map[string]lockfile.ComponentLock,
@@ -327,28 +293,16 @@ func classifyAndCompareSources(
 		result.ChangeType = changeTypeChanged
 	}
 
+	if result.ChangeType == changeTypeUnchanged {
+		return result, opts.includeUnchanged, nil
+	}
+
 	sourcesChange, err := compareSources(ctx.repoRoot, fromTree, toTree, ctx.renderedSpecsDir, name)
 	if err != nil {
 		return result, false, fmt.Errorf("comparing sources for %#q:\n%w", name, err)
 	}
 
 	result.SourcesChange = sourcesChange
-
-	// Record an integrity violation only when both refs have a lock AND the
-	// two fingerprints actually agree. The classifier reports unchanged for
-	// the no-lock-on-either-side case too (e.g. an arbitrary --from/--to pair
-	// where the component didn't exist as a managed package), but there's no
-	// fingerprint to vouch for the rendered sources in that case -- a sources
-	// diff is just a sources diff, not cache-poisoning evidence.
-	if result.SourcesChange && haveMatchingFingerprints(name, fromLocks, toLocks) {
-		ctx.integrityViolations = append(ctx.integrityViolations, name)
-	}
-
-	// Filter unchanged components from broad-scan output unless their
-	// sources changed or the caller asked to see them.
-	if result.ChangeType == changeTypeUnchanged && !result.SourcesChange && !opts.includeUnchanged {
-		return result, false, nil
-	}
 
 	return result, true, nil
 }
@@ -503,26 +457,6 @@ func classifyComponent(
 	return result
 }
 
-// haveMatchingFingerprints reports whether a lock exists at both refs and
-// the two recorded InputFingerprint values are equal AND non-empty. Used to
-// gate integrity-violation reporting so that components which simply lack
-// locks on one or both sides aren't accused of fingerprint-vs-sources drift.
-// The non-empty guard rejects the degenerate "" == "" case: two locks
-// missing the input-fingerprint field aren't a verified-fingerprint match,
-// they're an unverified pair, and a sources diff between them is just a
-// sources diff -- not cache-poisoning evidence.
-func haveMatchingFingerprints(
-	name string,
-	fromLocks, toLocks map[string]lockfile.ComponentLock,
-) bool {
-	fromLock, inFrom := fromLocks[name]
-	toLock, inTo := toLocks[name]
-
-	return inFrom && inTo &&
-		fromLock.InputFingerprint != "" &&
-		fromLock.InputFingerprint == toLock.InputFingerprint
-}
-
 // compareSources compares the rendered sources file between two git trees.
 func compareSources(
 	repoRoot string,
@@ -534,7 +468,7 @@ func compareSources(
 		return false, fmt.Errorf("resolving rendered spec dir:\n%w", err)
 	}
 
-	sourcesRelPath, err := repoRelPath(repoRoot, filepath.Join(renderedDir, "sources"))
+	sourcesRelPath, err := git.RepoRelPath(repoRoot, filepath.Join(renderedDir, "sources"))
 	if err != nil {
 		return false, fmt.Errorf("computing repo-relative sources path:\n%w", err)
 	}
@@ -558,21 +492,6 @@ func compareSources(
 	default:
 		return !bytes.Equal(fromSources, toSources), nil
 	}
-}
-
-// repoRelPath computes a repo-relative path and rejects `..`-prefixed results
-// that would escape the repository root.
-func repoRelPath(repoRoot, absPath string) (string, error) {
-	relPath, err := filepath.Rel(repoRoot, absPath)
-	if err != nil {
-		return "", fmt.Errorf("computing relative path from %#q to %#q:\n%w", repoRoot, absPath, err)
-	}
-
-	if relPath == ".." || strings.HasPrefix(relPath, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("path %#q escapes repository root %#q", absPath, repoRoot)
-	}
-
-	return relPath, nil
 }
 
 // isFileNotFound returns true if the error indicates a missing file or

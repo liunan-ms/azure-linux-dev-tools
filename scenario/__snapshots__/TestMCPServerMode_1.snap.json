@@ -88,6 +88,10 @@
        "description": "only enable minimal output",
        "type": "boolean"
       },
+      "spec-editor": {
+       "description": "Select the RPM spec editor (legacy or experimental)",
+       "type": "string"
+      },
       "spec-path": {
        "description": "Spec path",
        "type": "string"
@@ -96,6 +100,11 @@
        "default": "HEAD",
        "description": "Git ref to compare to",
        "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
       },
       "verbose": {
        "default": false,
@@ -200,9 +209,18 @@
        "description": "skip lock file consistency checks",
        "type": "boolean"
       },
+      "spec-editor": {
+       "description": "Select the RPM spec editor (legacy or experimental)",
+       "type": "string"
+      },
       "spec-path": {
        "description": "Spec path",
        "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
       },
       "verbose": {
        "default": false,
@@ -305,9 +323,18 @@
        "description": "How to report rows for components that share a TOML file with others: show (keep row, count is coarse), omit (drop row).",
        "type": "string"
       },
+      "spec-editor": {
+       "description": "Select the RPM spec editor (legacy or experimental)",
+       "type": "string"
+      },
       "spec-path": {
        "description": "Spec path",
        "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
       },
       "verbose": {
        "default": false,
@@ -400,9 +427,18 @@
        "description": "only enable minimal output",
        "type": "boolean"
       },
+      "spec-editor": {
+       "description": "Select the RPM spec editor (legacy or experimental)",
+       "type": "string"
+      },
       "spec-path": {
        "description": "Spec path",
        "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
       },
       "verbose": {
        "default": false,
@@ -419,6 +455,130 @@
      "type": "object"
     },
     "name": "component-list"
+   },
+   {
+    "annotations": {
+     "destructiveHint": true,
+     "idempotentHint": false,
+     "openWorldHint": true,
+     "readOnlyHint": true
+    },
+    "description": "List documentation metadata for components' overlays and groups",
+    "inputSchema": {
+     "properties": {
+      "accept-all": {
+       "default": false,
+       "description": "accept all prompts",
+       "type": "boolean"
+      },
+      "all-components": {
+       "default": false,
+       "description": "Include all components",
+       "type": "boolean"
+      },
+      "category": {
+       "default": "",
+       "description": "only include entries whose metadata declares this category",
+       "type": "string"
+      },
+      "color": {
+       "description": "output colorization mode {always, auto, never}",
+       "type": "string"
+      },
+      "component": {
+       "description": "Component name pattern",
+       "type": "string"
+      },
+      "component-group": {
+       "description": "Component group name",
+       "type": "string"
+      },
+      "concurrency": {
+       "default": 0,
+       "description": "base concurrency limit (default: number of logical CPUs; minimum 1)",
+       "type": "number"
+      },
+      "config-file": {
+       "description": "additional TOML config file(s) to merge (may be repeated)",
+       "type": "string"
+      },
+      "dry-run": {
+       "default": false,
+       "description": "dry run only (do not take action)",
+       "type": "boolean"
+      },
+      "groups": {
+       "default": false,
+       "description": "list component-group metadata (default lists both overlays and groups)",
+       "type": "boolean"
+      },
+      "network-retries": {
+       "default": 3,
+       "description": "maximum number of attempts for network operations (minimum 1)",
+       "type": "number"
+      },
+      "no-default-config": {
+       "default": false,
+       "description": "disable default configuration",
+       "type": "boolean"
+      },
+      "output-format": {
+       "description": "output format {csv, json, markdown, table}",
+       "type": "string"
+      },
+      "overlays": {
+       "default": false,
+       "description": "list overlay metadata (default lists both overlays and groups)",
+       "type": "boolean"
+      },
+      "permissive-config": {
+       "default": false,
+       "description": "do not fail on unknown fields in TOML config files",
+       "type": "boolean"
+      },
+      "project": {
+       "default": "",
+       "description": "path to Azure Linux project",
+       "type": "string"
+      },
+      "quiet": {
+       "default": false,
+       "description": "only enable minimal output",
+       "type": "boolean"
+      },
+      "spec-editor": {
+       "description": "Select the RPM spec editor (legacy or experimental)",
+       "type": "string"
+      },
+      "spec-path": {
+       "description": "Spec path",
+       "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
+      },
+      "upstream-status": {
+       "default": "",
+       "description": "only include entries whose metadata declares this upstream status ('upstreamed', 'upstreamable', 'needs-upstream-hook', 'inapplicable', or 'unknown')",
+       "type": "string"
+      },
+      "verbose": {
+       "default": false,
+       "description": "enable verbose output",
+       "type": "boolean"
+      },
+      "without-lockfile": {
+       "default": false,
+       "description": "preview: track resolved upstream commits in generated config instead of lock files",
+       "type": "boolean"
+      }
+     },
+     "required": [],
+     "type": "object"
+    },
+    "name": "component-metadata"
    },
    {
     "annotations": {
@@ -484,6 +644,11 @@
       "quiet": {
        "default": false,
        "description": "only enable minimal output",
+       "type": "boolean"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
        "type": "boolean"
       },
       "verbose": {
@@ -562,6 +727,11 @@
       "quiet": {
        "default": false,
        "description": "only enable minimal output",
+       "type": "boolean"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
        "type": "boolean"
       },
       "verbose": {
@@ -646,6 +816,11 @@
        "default": "",
        "description": "skill to print",
        "type": "string"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
       },
       "verbose": {
        "default": false,
@@ -740,6 +915,11 @@
        "description": "only enable minimal output",
        "type": "boolean"
       },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
+       "type": "boolean"
+      },
       "verbose": {
        "default": false,
        "description": "enable verbose output",
@@ -818,6 +998,11 @@
       "quiet": {
        "default": false,
        "description": "only enable minimal output",
+       "type": "boolean"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
        "type": "boolean"
       },
       "verbose": {
@@ -915,6 +1100,11 @@
       "synthesize-debug-packages": {
        "default": false,
        "description": "Also synthesize '-debuginfo' packages (per reported package) and '-debugsource' packages (per component)",
+       "type": "boolean"
+      },
+      "unique-mockroot": {
+       "default": false,
+       "description": "use unique mock roots labeled with the action, components, and a random suffix (at most 24 characters); allows 'component build' to build multiple components concurrently",
        "type": "boolean"
       },
       "verbose": {

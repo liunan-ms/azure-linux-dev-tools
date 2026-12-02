@@ -149,6 +149,11 @@ func CommitInterleavedHistory(
 		return err
 	}
 
+	changes, err = remapEquivalentUpstreamChanges(repo, upstreamCommits, changes)
+	if err != nil {
+		return err
+	}
+
 	// Stage overlay changes and capture the resulting tree hash.
 	overlayTreeHash, err := stageAndCaptureOverlayTree(repo)
 	if err != nil {
@@ -159,6 +164,98 @@ func CommitInterleavedHistory(
 	sequence := buildInterleavedSequence(upstreamCommits, changes)
 
 	return replayInterleavedHistory(repo, sequence, overlayTreeHash)
+}
+
+// remapEquivalentUpstreamChanges preserves history tied to a cherry-picked
+// upstream change after switching dist-git branches. Both the authored change
+// and its packaging tree must match; only the root '.gitignore' is ignored.
+func remapEquivalentUpstreamChanges(
+	repo *gogit.Repository,
+	upstreamCommits []*object.Commit,
+	changes []FingerprintChange,
+) ([]FingerprintChange, error) {
+	known := make(map[string]bool, len(upstreamCommits))
+	for _, commit := range upstreamCommits {
+		known[commit.Hash.String()] = true
+	}
+
+	result := slices.Clone(changes)
+	for idx, change := range result {
+		if change.UpstreamCommit == "" || known[change.UpstreamCommit] {
+			continue
+		}
+
+		original, err := repo.CommitObject(plumbing.NewHash(change.UpstreamCommit))
+		if errors.Is(err, plumbing.ErrObjectNotFound) {
+			continue // The existing orphan warning is emitted when the sequence is built.
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("reading historical upstream commit %#q:\n%w", change.UpstreamCommit, err)
+		}
+
+		matches, err := equivalentUpstreamCommits(original, upstreamCommits)
+		if err != nil {
+			return nil, err
+		}
+
+		if len(matches) != 1 {
+			continue
+		}
+
+		result[idx].UpstreamCommit = matches[0].Hash.String()
+		slog.Info("Preserving synthetic history through an equivalent upstream commit",
+			"originalUpstreamCommit", change.UpstreamCommit,
+			"upstreamCommit", result[idx].UpstreamCommit,
+			"projectCommit", change.Hash)
+	}
+
+	return result, nil
+}
+
+func equivalentUpstreamCommits(
+	original *object.Commit,
+	candidates []*object.Commit,
+) ([]*object.Commit, error) {
+	originalTree, err := upstreamHistoryTree(original)
+	if err != nil {
+		return nil, err
+	}
+
+	var matches []*object.Commit
+
+	for _, candidate := range candidates {
+		if candidate.Message != original.Message ||
+			candidate.Author.Name != original.Author.Name ||
+			candidate.Author.Email != original.Author.Email ||
+			!candidate.Author.When.Equal(original.Author.When) {
+			continue
+		}
+
+		candidateTree, err := upstreamHistoryTree(candidate)
+		if err != nil {
+			return nil, err
+		}
+
+		if slices.Equal(originalTree, candidateTree) {
+			matches = append(matches, candidate)
+		}
+	}
+
+	return matches, nil
+}
+
+func upstreamHistoryTree(commit *object.Commit) ([]object.TreeEntry, error) {
+	tree, err := commit.Tree()
+	if err != nil {
+		return nil, fmt.Errorf("reading tree for upstream commit %#q:\n%w", commit.Hash.String(), err)
+	}
+
+	// Dist-git branches can list different old tarballs in '.gitignore'
+	// while retaining identical specs, sources, patches, modes and subtrees.
+	return slices.DeleteFunc(slices.Clone(tree.Entries), func(entry object.TreeEntry) bool {
+		return entry.Name == ".gitignore"
+	}), nil
 }
 
 // stageAndCaptureOverlayTree stages all working tree changes and creates a
@@ -450,8 +547,8 @@ func updateHead(repo *gogit.Repository, commitHash plumbing.Hash) error {
 }
 
 // buildSyntheticCommits resolves the project repository from the component's
-// config file, walks the lock file's git history for fingerprint changes, and
-// returns the matching [FingerprintChange] entries sorted chronologically.
+// config file or configured lock directory, walks the lock file's git history
+// for fingerprint changes, and returns matching entries sorted chronologically.
 // Returns (nil, "", nil) when there are no changes to represent — either the
 // lock file is missing, has no fingerprint changes (with a warning), or the
 // current fingerprint matches the committed one.
@@ -471,7 +568,7 @@ func buildSyntheticCommits(
 	lockDir string,
 	currentFingerprint string,
 ) (changes []FingerprintChange, importCommit string, err error) {
-	projectRepo, projectRepoDir, err := openProjectRepo(config, componentName)
+	projectRepo, projectRepoDir, err := openProjectRepo(config, componentName, lockDir)
 	if err != nil {
 		return nil, "", err
 	}
@@ -486,7 +583,7 @@ func buildSyntheticCommits(
 		return nil, "", fmt.Errorf("resolving lock file path for %#q:\n%w", componentName, err)
 	}
 
-	lockFileRelPath, err := filepath.Rel(projectRepoDir, lockFileAbsPath)
+	lockFileRelPath, err := git.RepoRelPath(projectRepoDir, lockFileAbsPath)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed to compute repo-relative lock path for %#q:\n%w",
 			lockFileAbsPath, err)
@@ -584,19 +681,31 @@ func BuildDirtyChange(
 }
 
 // openProjectRepo opens the git repository that contains the component's
-// config file and returns both the [gogit.Repository] and the worktree root
-// directory. Returns (nil, "", nil) when the config file path cannot be
-// resolved, indicating that synthetic commits should be skipped.
+// config file, or its configured lock directory for declaration-free components.
+// The lock directory anchors history to the repository containing the committed
+// lock, without inventing config provenance or using the process working directory.
+// Returns (nil, "", nil) for undeclared components with no resolved lock data.
 func openProjectRepo(
 	config *projectconfig.ComponentConfig,
-	componentName string,
+	componentName, lockDir string,
 ) (*gogit.Repository, string, error) {
-	var configFilePath string
-	if config.SourceConfigFile != nil {
-		configFilePath = config.SourceConfigFile.SourcePath()
+	if config.SourceConfigFile != nil && config.SourceConfigFile.SourcePath() != "" {
+		return openProjectRepoForConfigFile(config.SourceConfigFile.SourcePath(), componentName)
 	}
 
-	return openProjectRepoForConfigFile(configFilePath, componentName)
+	if config.Locked == nil {
+		slog.Debug("Undeclared component has no lock data; skipping synthetic history",
+			"component", componentName)
+
+		return nil, "", nil
+	}
+
+	if !filepath.IsAbs(lockDir) {
+		return nil, "", fmt.Errorf("cannot locate project repository for component %#q: absolute lock directory required",
+			componentName)
+	}
+
+	return openProjectRepoAtDir(lockDir)
 }
 
 // openProjectRepoForConfigFile opens the git repository containing configFilePath
@@ -614,10 +723,14 @@ func openProjectRepoForConfigFile(
 		return nil, "", nil
 	}
 
-	repo, err := git.OpenProjectRepo(filepath.Dir(configFilePath))
+	return openProjectRepoAtDir(filepath.Dir(configFilePath))
+}
+
+func openProjectRepoAtDir(directory string) (*gogit.Repository, string, error) {
+	repo, err := git.OpenProjectRepo(directory)
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to find project repository for config file %#q:\n%w",
-			configFilePath, err)
+		return nil, "", fmt.Errorf("failed to find project repository from directory %#q:\n%w",
+			directory, err)
 	}
 
 	worktree, err := repo.Worktree()

@@ -11,7 +11,7 @@ A component definition tells azldev where to find the spec file, how to customiz
 | Spec source | `spec` | [SpecSource](#spec-source) | No | Where to find the spec file for this component. Inherited from distro defaults if not specified. |
 | Release config | `release` | [ReleaseConfig](#release-configuration) | No | Controls how the Release tag is managed during rendering |
 | Overlays | `overlays` | array of [Overlay](overlays.md) | No | Modifications to apply to the spec and/or source files |
-| Overlay files | `overlay-files` | array of string | No | Path or glob patterns that load per-file overlay documents after component config resolution. Inherited relative patterns are resolved from the concrete component's config file, or from the matched spec file's directory for spec-discovered components. Use `[]` to disable inherited patterns. See [Per-file overlay format](overlays.md#per-file-overlay-format). |
+| Overlay files | `overlay-files` | array of string | No | Path or glob patterns that load per-file overlay documents after component config resolution. Allowed in project defaults and component settings, but not distro-version or component-group defaults (including `[]`). Inherited relative patterns are resolved from the concrete component's config file, or from the matched spec file's directory for spec-discovered components. Use `[]` on a component to disable inherited patterns. See [Per-file overlay format](overlays.md#per-file-overlay-format). |
 | Build config | `build` | [BuildConfig](#build-configuration) | No | Build-time options (macros, conditionals, check config) |
 | Render config | `render` | [RenderConfig](#render-configuration) | No | Options controlling spec rendering behavior |
 | Source files | `source-files` | array of [SourceFileReference](#source-file-references) | No | Additional source files to download for this component |
@@ -128,6 +128,21 @@ calculation = "autorelease"
 [components.kernel.release]
 calculation = "manual"
 ```
+
+### Optional `rpmdev-bumpspec` preview
+
+By default, build, render, and `prepare-sources` use the legacy static Release
+calculation above. It supports only a bare integer or an integer followed by
+`%{?dist}` or `%{dist}`. Other static forms, such as dotted releases or custom
+macros, retain the existing non-standard Release error and require `manual` or
+a `spec-set-tag` overlay.
+
+Use `--rpmdev-bumpspec` on `azldev component build`, `azldev component render`,
+or `azldev component prepare-sources` to preview transactional
+`rpmdev-bumpspec` handling instead. This temporary Azure Linux migration flag
+uses the existing fixed changelog metadata and requires `rpmdev-bumpspec`,
+`rpmdev-packager`, `rpm`, `rpmspec`, and Python with the RPM module only when
+explicitly selected. `%autorelease` behavior is unchanged.
 
 ## Render Configuration
 
@@ -343,7 +358,8 @@ rpm-channel = "none"
 
 The `[components.<name>.tests]` subtable lists test or test-group
 references that apply to the component. Each entry is a [TestRef](tests.md#test-reference)
-with exactly one of `name` or `group`.
+with exactly one of `name` or `group`. The `sku-groups` field is **not** allowed
+here — it applies only to image test references.
 
 | Field | TOML Key | Type | Required | Description |
 |-------|----------|------|----------|-------------|
