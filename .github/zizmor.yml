@@ -1,0 +1,12 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      # Required manual command entrypoint; fork, role, command, open-issue,
+      # and non-PR gates precede the read-only agent. Outputs remain staged.
+      - azldev-issue-pilot.lock.yml:56
+  template-injection:
+    ignore:
+      # gh-aw v1.4.8 inserts only GitHub's validated owner/repo slug into
+      # gateway JSON, never issue/comment content. Recheck after recompiling.
+      - azldev-issue-pilot.lock.yml:852
+      - azldev-issue-pilot.lock.yml:898
