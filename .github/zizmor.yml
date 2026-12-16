@@ -4,10 +4,10 @@ rules:
       # Required manual command entrypoint; fork, role, command, open-issue,
       # and non-PR gates precede the read-only agent. Comments are limited
       # to the triggering issue through the safe-output handler.
-      - azldev-issue-pilot.lock.yml:53
+      - azldev-issue-pilot.lock.yml:52
   template-injection:
     ignore:
       # gh-aw v1.4.8 inserts only GitHub's validated owner/repo slug into
       # gateway JSON, never issue/comment content. Recheck after recompiling.
-      - azldev-issue-pilot.lock.yml:861
-      - azldev-issue-pilot.lock.yml:907
+      - azldev-issue-pilot.lock.yml:846
+      - azldev-issue-pilot.lock.yml:892
