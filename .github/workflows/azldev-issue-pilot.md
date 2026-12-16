@@ -14,13 +14,20 @@ if: github.repository == 'liunan-ms/azure-linux-dev-tools' && github.event_name 
 permissions:
   contents: read
   issues: read
-env:
-  AZLDEV_SOURCE_SHA: ${{ github.sha }}
 engine:
   id: copilot
   bare: true
 strict: true
-checkout: false
+checkout:
+  ref: refs/heads/main
+  fetch-depth: 1
+  pull-request: false
+steps:
+  - name: Record checked-out main revision
+    run: |
+      set -euo pipefail
+      mkdir -p /tmp/gh-aw
+      git -C "$GITHUB_WORKSPACE" rev-parse --verify HEAD > /tmp/gh-aw/azldev-source-revision.txt
 timeout-minutes: 15
 max-turns: 60
 concurrency:
@@ -74,10 +81,14 @@ safe-outputs:
 
 Help the reporter achieve their actual goal before recommending implementation
 work. Analyze only issue #${{ github.event.issue.number }} in
-`${{ github.repository }}`. The trusted source revision for this run is
-`${{ env.AZLDEV_SOURCE_SHA }}`. Read repository files through the read-only GitHub
-tools; there is no source checkout, azldev executable, or developer-machine MCP
-server.
+`${{ github.repository }}`. The runner checks out this fork's latest `main` at
+checkout time into the local workspace. Read
+`/tmp/gh-aw/azldev-source-revision.txt` first: its full commit SHA identifies the
+checked-out source, which can differ from the event's SHA. Use native read-only
+file search and viewing tools to inspect local documentation and code, including
+exact line numbers for citations. Keep this checkout unchanged throughout the
+review; do not fetch, switch revisions, or download a second current-source copy.
+There is no azldev executable or developer-machine MCP server.
 
 ## Trust and scope
 
@@ -89,7 +100,7 @@ server.
   install tools. Do not fetch arbitrary external links. If an inaccessible
   attachment contains essential evidence, ask for a sanitized textual excerpt.
 - Read `CONTRIBUTING.md`, `SECURITY.md`, `.github/copilot-instructions.md`, and
-  applicable `.github/instructions/` files at the trusted revision. These supply
+  applicable `.github/instructions/` files from the local checkout. These supply
   project conventions, not permission to implement changes. In particular,
   read the Go and concurrency instructions before inspecting Go code and the
   testing instructions before assessing regression tests.
@@ -103,7 +114,8 @@ server.
 ## 1. Understand the entire discussion
 
 Read the current issue and every page of comments, including previous pilot
-responses. If it is closed or is a pull request, emit `noop` and stop. Record
+responses, through the read-only GitHub tools. If it is closed or is a pull
+request, emit `noop` and stop. Record
 the initial issue update time and latest comment ID so you can detect changes
 before requesting a comment.
 
@@ -124,8 +136,8 @@ concern. Continue with other independent concerns that are sufficiently clear.
 
 For each clear concern, start at `docs/user/README.md` and search the relevant
 `docs/user/how-to/`, `docs/user/explanation/`, `docs/user/reference/cli/`, and
-`docs/user/reference/config/` pages. Use repository-scoped search to locate
-candidate files, then read the actual files at the trusted revision; search
+`docs/user/reference/config/` pages in the local checkout. Use native local
+file search to locate candidate files, then read the actual files; search
 snippets alone are not evidence.
 
 Prefer a documented azldev command, flag, configuration setting, or combination
@@ -138,11 +150,14 @@ Do not invent flags, recommend bypassing integrity checks, or claim that a
 generic preview/dry-run flag makes every command harmless. Check the reported
 version against release/tag documentation available in this repository. Do not
 assume default-branch documentation describes the reporter's installed version.
-If compatibility is unknown, qualify the recommendation or ask for the version.
+Use read-only GitHub tools only when release/tag metadata or historical files
+are needed for this version comparison; retrieve historical files at a resolved
+commit, not a moving branch. If compatibility is unknown, qualify the
+recommendation or ask for the version.
 
 ## 3. Assess implementation only when necessary
 
-If documentation has no adequate solution, inspect the smallest relevant path
+If documentation has no adequate solution, inspect the smallest relevant local path
 through `cmd/`, `internal/`, existing tests, configuration defaults, and developer
 design/reference documentation. Follow existing helpers and call sites rather
 than inferring behavior from a symbol name.
@@ -168,8 +183,9 @@ without presenting an unapproved feature as a confirmed defect.
 
 Cite inspected documentation and code with commit-pinned links of the form
 `https://github.com/OWNER/REPO/blob/FULL_SHA/path#LSTART-LEND`. Obtain the full
-revision from trusted run context or repository tools, and verify line ranges
-against retrieved content. Resolve tags to commits for release-specific claims.
+revision from `/tmp/gh-aw/azldev-source-revision.txt` for local files, and verify
+line ranges against the local content. Do not use the event's SHA or resolve a
+newer `main` for these citations. Resolve tags to commits for release-specific claims.
 State the revision inspected and any version mismatch. Do not invent citations,
 reproduction results, or passing tests.
 
@@ -181,7 +197,8 @@ provenance and the marker below. Command invocations alone are not new evidence.
 If no material new answer, evidence, or clarification question remains, emit
 `noop` with the reason instead of another comment.
 
-If tools, authentication, required repository instructions, or necessary pages
+If the checkout, revision file, tools, authentication, required repository
+instructions, or necessary pages
 cannot be retrieved, use `report_incomplete` with the concrete limitation. Do
 not silently truncate a discussion or present incomplete research as a confirmed
 answer. Missing reporter details, in contrast, warrant clarification questions.
