@@ -106,9 +106,15 @@ Only evidence-supported defects receive implementation recommendations. It
 does not implement fixes, open PRs, label issues, or close them.
 
 The initial configuration is deliberately restricted to
-`liunan-ms/azure-linux-dev-tools`. The analyzing agent uses read-only GitHub
-repository/issue tools, without a source checkout, shell, or developer-machine
-MCP servers.
+`liunan-ms/azure-linux-dev-tools`. The runner checks out the latest fork `main`
+at checkout time and records its full commit SHA in
+`/tmp/gh-aw/azldev-source-revision.txt`. The analyzing agent uses native read-only
+file search/view tools for local documentation and code, and read-only GitHub
+tools for the issue discussion and release/version comparisons. Source citations
+use the recorded checkout SHA, not the event SHA or a later moving branch.
+The checkout stays unchanged for the review; the agent has no shell, edit tools,
+or developer-machine MCP servers. The trusted setup step records the revision
+without building or running repository code.
 The only configured content output is one comment on the triggering issue.
 The workflow is in **live-comment mode** (`safe-outputs.staged: false`): a
 successful manual invocation can post its response directly on that issue.
