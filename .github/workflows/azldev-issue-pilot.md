@@ -14,6 +14,7 @@ if: github.repository == 'liunan-ms/azure-linux-dev-tools' && github.event_name 
 permissions:
   contents: read
   issues: read
+model: gpt-6.3-astra
 engine:
   id: copilot
   bare: true

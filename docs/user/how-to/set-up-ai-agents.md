@@ -120,6 +120,10 @@ The workflow is in **live-comment mode** (`safe-outputs.staged: false`): a
 successful manual invocation can post its response directly on that issue.
 An invocation may produce no comment when there is no material new answer.
 
+The workflow selects `gpt-6.3-astra` through its top-level `model` field,
+with the Copilot engine and bare mode enabled. The Copilot credential must have
+access to this model. The compiled threat-detection step inherits the same model.
+
 ### Prepare and compile
 
 Install the extension in a Git checkout of the fork:
