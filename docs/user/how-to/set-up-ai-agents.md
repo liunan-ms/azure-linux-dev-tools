@@ -110,8 +110,9 @@ The initial configuration is deliberately restricted to
 repository/issue tools, without a source checkout, shell, or developer-machine
 MCP servers.
 The only configured content output is one comment on the triggering issue.
-That output starts in **staged mode**: the proposed comment appears in the
-Actions run summary, not in the issue. Staging is not a human approval queue.
+The workflow is in **live-comment mode** (`safe-outputs.staged: false`): a
+successful manual invocation can post its response directly on that issue.
+An invocation may produce no comment when there is no material new answer.
 
 ### Prepare and compile
 
@@ -161,15 +162,19 @@ jobs, disabled during the pilot.
    upstream issues or copy private data into public issues.
 3. Comment `/azldev-triage` on one open test issue. Ordinary replies do not
    activate the agent; invoke the command again after a clarification answer.
-4. Open **Actions > azldev issue review pilot** and inspect the proposed output
-   and diagnostics. Staged runs should not publish comments or failure issues.
-   Runs can still consume inference credits and Actions resources.
+4. Read the posted response on the test issue. Open **Actions > azldev issue
+   review pilot** for diagnostics if no comment appears. Automatic failure
+   issues remain disabled. Runs consume inference credits and Actions resources.
 5. Apply the checklist below, including repeat invocations and a clarification
    follow-up. Duplicate suppression and final discussion refresh are agent
    instructions, not a transactional exactly-once publication guarantee.
-6. Only after approving the previews, change `safe-outputs.staged` to `false`,
-   recompile, and review/merge that change in the fork. Test actual commenting
-   on one fork issue before increasing the sample.
+6. Review actual commenting on one fork issue before increasing the sample.
+
+To return to preview-only testing, change `safe-outputs.staged` to `true`,
+recompile, and review/merge that change into the fork's default branch. Staged
+runs do not publish comments, and staging is not a human approval queue. Download
+the run's `agent-output-fallback` artifact and read the `add_comment` entry's
+`body` in `safeoutputs.jsonl` to inspect the proposed response.
 
 This pilot intentionally exposes only issue-comment events, not an Actions UI
 manual-dispatch entrypoint. `gh aw run` does not exercise it. Use the actual

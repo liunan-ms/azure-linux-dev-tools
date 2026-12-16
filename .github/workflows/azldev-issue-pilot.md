@@ -41,7 +41,7 @@ tools:
   edit: false
   cli-proxy: false
 safe-outputs:
-  staged: true
+  staged: false
   github-token: ${{ secrets.GITHUB_TOKEN }}
   create-issue: false
   add-comment:
