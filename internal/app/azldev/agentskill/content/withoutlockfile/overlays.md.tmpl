@@ -186,9 +186,21 @@ feasible, reporting any remaining uncertainty.
   to `%autosetup` while preserving its other options, then apply existing and new
   patches separately. Explicitly pass the original strip level to the existing
   patches' `%autopatch` command: a strip level on `%autosetup -N` is not inherited by
-  a later `%autopatch`. Use the new patch's required strip level, for example
-  `%autopatch -p1 N` only when it requires `-p1`. Revisit explicit ranges when adding
-  later patches.
+  a later `%autopatch`. Use the new patch's required strip level. For example,
+  existing patches through Patch10 require `-p2`, while Patch11 requires `-p1`:
+
+  ```spec
+  # Before
+  %autosetup -p2
+
+  # After
+  %autosetup -N -p2
+  %autopatch -p2 -M 10
+  %autopatch -p1 11
+  ```
+
+  Verify the assigned numbers and revisit these selections when adding patches:
+  this example excludes Patch12 and higher.
 - **Place commands deliberately.** Respect extraction order, directory changes,
   conditionals, and multiple source trees. Use `spec-append-lines` only when the end
   of `%prep` is correct; otherwise use a narrowly anchored `spec-search-replace`.
