@@ -133,7 +133,27 @@ Make questions specific and do not request details already provided or still
 awaiting an answer in a previous pilot comment. Do not diagnose an ambiguous
 concern. Continue with other independent concerns that are sufficiently clear.
 
-## 2. Prefer supported, documented workflows
+## 2. Check current resolution and prefer documented workflows
+
+For each clear bug report, explicitly assess whether the checked-out `main`
+already resolves the reported failure, even if an earlier comment recommended a
+workaround or code change. Trace the reported reproduction and expected behavior
+through the current implementation and inspect relevant regression tests when
+available. A closed issue, merged PR, release note, or missing search result alone
+is not proof of resolution; the current code must address the same failure path.
+
+If the evidence establishes resolution, give a brief **Resolved in current
+main** conclusion with commit-pinned implementation evidence and supporting test
+references when available. Distinguish source-level assessment from runtime
+verification: you have not executed the reproduction or tests. Do not claim the
+reporter's installed version is fixed or name a fixed release unless verified
+against that version/tag. If only `main` is known to contain the fix, say so.
+Do not propose another fix or an unnecessary workaround for that resolved
+concern; continue evaluating other independent concerns.
+
+If resolution is uncertain, say it is unconfirmed and identify the specific
+missing evidence rather than declaring the bug fixed. For unresolved concerns,
+continue with the documentation-first analysis below.
 
 For each clear concern, start at `docs/user/README.md` and search the relevant
 `docs/user/how-to/`, `docs/user/explanation/`, `docs/user/reference/cli/`, and
@@ -168,10 +188,13 @@ No documented workaround does not mean there is a bug. Distinguish:
 - Intended behavior or a documentation/discoverability gap.
 - A feature request requiring a maintainer design decision.
 - A suspected bug with a specific missing piece of evidence.
+- A previously reported defect already resolved in the inspected `main`, as
+  assessed above; no further implementation change is needed for that concern.
 - An evidence-supported defect whose implementation contradicts the expected
   contract and plausibly explains the report.
 
-Only for an evidence-supported defect, propose the smallest azldev change:
+Only for an evidence-supported defect that remains unresolved, propose the
+smallest azldev change:
 identify files and symbols, explain the cause, name reusable existing patterns,
 preserve validation and compatibility, and describe focused regression cases.
 Include directly related documentation, generated schema/CLI documentation,
@@ -195,6 +218,8 @@ Refresh the issue and comments before requesting output. If it closed, emit
 proceeding; if that cannot be done within the run, use `report_incomplete`.
 Compare the proposed answer with prior pilot comments, identified by workflow
 provenance and the marker below. Command invocations alone are not new evidence.
+A newly established resolution is a material answer even without new reporter
+comments; do not repeat a resolution already covered by a prior pilot response.
 If no material new answer, evidence, or clarification question remains, emit
 `noop` with the reason instead of another comment.
 
@@ -212,6 +237,10 @@ issue, covering all concerns. Use short numbered concern sections as needed:
 - **Understanding:** the goal and expected/observed behavior, without repeating
   the entire issue.
 - **Clarification needed:** only material unanswered questions for that concern.
+- **Resolved in current main:** for an established resolution, two or three
+  sentences stating what now handles the failure, with commit-pinned evidence,
+  version/release limits, and the fact that runtime verification was not run.
+  Omit the workaround and implementation recommendation for that concern.
 - **Recommended workflow:** documented CLI/configuration steps and their
   limitations, with evidence links.
 - **Implementation recommendation:** only for an evidence-supported defect,

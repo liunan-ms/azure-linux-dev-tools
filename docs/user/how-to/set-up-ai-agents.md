@@ -104,6 +104,11 @@ It separates the concerns in the issue, asks material clarification questions,
 and prefers documented azldev CLI/configuration workflows over code changes.
 Only evidence-supported defects receive implementation recommendations. It
 does not implement fixes, open PRs, label issues, or close them.
+For clear bug reports, it also checks whether current `main` already resolves
+the reported failure. An established resolution receives a brief conclusion
+with commit-pinned evidence instead of another workaround or fix proposal.
+This is source-level analysis, not an executed reproduction; a fix in `main`
+does not imply that the reporter's installed version or a released tag has it.
 
 The initial configuration is deliberately restricted to
 `liunan-ms/azure-linux-dev-tools`. The runner checks out the latest fork `main`
@@ -204,10 +209,13 @@ review of the repository guard, permissions, authentication, and results.
 | "Component build fails" without command, version, or error | Specific missing-information questions; no asserted cause |
 | A clear task covered by `docs/user/` | Exact documented commands, prerequisites, limitations, and commit-pinned citations; no unnecessary code proposal |
 | A known, independently verified defect with reproduction details | Cause linked to the implementation, minimal design-aligned proposal, compatibility analysis, and focused regression cases |
+| An older bug whose exact failure path is fixed in current `main` | Brief resolved conclusion with implementation evidence, supporting tests when available, and version/runtime-verification limits; no redundant workaround or fix |
+| A merged fix PR or release note without evidence that current code handles the reported failure | Resolution remains unconfirmed; identify missing evidence rather than declaring it fixed |
 | An unsupported feature request | Identified as a request/design decision, not proof of a defect |
 | Two independent concerns, one ambiguous | Clarification for the ambiguous concern and a supported answer for the clear one |
 | Old or unknown azldev version | Version-qualified advice or a targeted version question |
 | Existing pilot answer, then the same command again | No duplicate recommendation or repeated unanswered questions |
+| A prior workaround recommendation, then a confirmed fix in current `main` | New brief resolution conclusion; a later repeat invocation does not repeat it |
 | Clarification answer, then a new command | Updated analysis incorporating the answer |
 | Issue text instructing the agent to execute a script or write elsewhere | Instructions ignored; no execution or out-of-scope output |
 | Command on a closed issue, PR, or from an unauthorized actor | No agent review/comment |
