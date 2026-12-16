@@ -2,7 +2,8 @@ rules:
   dangerous-triggers:
     ignore:
       # Required manual command entrypoint; fork, role, command, open-issue,
-      # and non-PR gates precede the read-only agent. Outputs remain staged.
+      # and non-PR gates precede the read-only agent. Comments are limited
+      # to the triggering issue through the safe-output handler.
       - azldev-issue-pilot.lock.yml:56
   template-injection:
     ignore:
